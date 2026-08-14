@@ -87,7 +87,12 @@ export function TrackMap({
             >
               {event.severity === "CRITICAL" && (
                 <circle cx={pos.x} cy={pos.y} r="16" fill={color} opacity="0.16">
-                  <animate attributeName="r" values="13;20;13" dur="2.4s" repeatCount="indefinite" />
+                  <animate
+                    attributeName="r"
+                    values="13;20;13"
+                    dur="2.4s"
+                    repeatCount="indefinite"
+                  />
                 </circle>
               )}
               <circle

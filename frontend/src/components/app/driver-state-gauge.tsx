@@ -19,7 +19,13 @@ export function DriverStateGauge({
 
   return (
     <div className="flex flex-col items-center">
-      <svg viewBox="0 0 160 96" width={size} height={size * 0.6} role="img" aria-label="Driver state gauge">
+      <svg
+        viewBox="0 0 160 96"
+        width={size}
+        height={size * 0.6}
+        role="img"
+        aria-label="Driver state gauge"
+      >
         <path
           d={`M 18 80 A ${r} ${r} 0 0 1 142 80`}
           fill="none"
@@ -43,13 +49,7 @@ export function DriverStateGauge({
           stroke="var(--foreground)"
           strokeWidth="2"
         />
-        <text
-          x="80"
-          y="72"
-          textAnchor="middle"
-          className="fill-foreground font-mono"
-          fontSize="26"
-        >
+        <text x="80" y="72" textAnchor="middle" className="fill-foreground font-mono" fontSize="26">
           {value}
         </text>
       </svg>

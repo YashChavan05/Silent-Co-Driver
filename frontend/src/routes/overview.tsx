@@ -16,7 +16,15 @@ import {
   criticalEvent,
   severityColor,
 } from "@/lib/demo-data";
-import { MetricCard, Panel, PageHeader, SeverityBadge } from "@/components/app/primitives";
+import { useDemoMode } from "@/lib/demo-context";
+import {
+  MetricCard,
+  Panel,
+  PageHeader,
+  SeverityBadge,
+  ChartTooltip,
+  EmptyState,
+} from "@/components/app/primitives";
 import { CriticalHero } from "@/components/app/critical-hero";
 import { DriverStateGauge } from "@/components/app/driver-state-gauge";
 import { TrackMap } from "@/components/app/track-map";
@@ -25,7 +33,10 @@ export const Route = createFileRoute("/overview")({
   head: () => ({
     meta: [
       { title: "Race Overview — Silent Co-Driver" },
-      { name: "description", content: "Live race command center: driver state, radio events and lap performance." },
+      {
+        name: "description",
+        content: "Live race command center: driver state, radio events and lap performance.",
+      },
       { property: "og:title", content: "Race Overview — Silent Co-Driver" },
       { property: "og:description", content: "Live race command center for the pit wall." },
     ],
@@ -33,22 +44,22 @@ export const Route = createFileRoute("/overview")({
   component: Overview,
 });
 
-export function ChartTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="panel px-3 py-2 font-mono text-xs shadow-sm">
-      <div className="label-xs">Lap {label}</div>
-      {payload.map((p: any) => (
-        <div key={p.dataKey} className="tabular-nums" style={{ color: p.color }}>
-          {p.name}: {typeof p.value === "number" ? p.value.toFixed(2) : p.value}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Overview() {
   const navigate = useNavigate();
+  const { demoMode } = useDemoMode();
+
+  if (!demoMode) {
+    return (
+      <>
+        <PageHeader
+          title="Race Command Center"
+          subtitle="Listen → Understand → Correlate → Detect → Explain → Act"
+        />
+        <EmptyState message="Demo mode is off. Enable it in Settings to view the race session." />
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -57,10 +68,24 @@ function Overview() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Driver" value={session.driver} hint={`${session.position} · ${session.tyre}`} />
+        <MetricCard
+          label="Driver"
+          value={session.driver}
+          hint={`${session.position} · ${session.tyre}`}
+        />
         <MetricCard label="Lap Time" value={session.lapTime} hint={`Best ${session.bestLap}`} />
-        <MetricCard label="Sector 2 Delta" value="+1.412" unit="s" accent hint="S1 +0.184 · S3 -0.062" />
-        <MetricCard label="Events Detected" value={radioEvents.length} hint={`${severityCounts.CRITICAL} critical`} />
+        <MetricCard
+          label="Sector 2 Delta"
+          value="+1.412"
+          unit="s"
+          accent
+          hint="S1 +0.184 · S3 -0.062"
+        />
+        <MetricCard
+          label="Events Detected"
+          value={radioEvents.length}
+          hint={`${severityCounts.CRITICAL} critical`}
+        />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -77,7 +102,11 @@ function Overview() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="var(--grid-line)" />
-                <XAxis dataKey="lap" tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }} stroke="var(--muted-foreground)" />
+                <XAxis
+                  dataKey="lap"
+                  tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  stroke="var(--muted-foreground)"
+                />
                 <YAxis
                   tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
                   stroke="var(--muted-foreground)"
@@ -111,9 +140,11 @@ function Overview() {
                   <button
                     type="button"
                     onClick={() => navigate({ to: "/events/$eventId", params: { eventId: e.id } })}
-                    className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
+                    className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">{e.time}</span>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {e.time}
+                    </span>
                     <span className="font-mono text-xs text-muted-foreground">L{e.lap}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">{e.transcript}</span>
                     <SeverityBadge severity={e.severity} />
@@ -137,7 +168,10 @@ function Overview() {
               {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((s) => (
                 <li key={s} className="flex items-center justify-between">
                   <span className="flex items-center gap-2 font-mono text-xs uppercase text-muted-foreground">
-                    <span className="size-2 rounded-full" style={{ backgroundColor: severityColor[s] }} />
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: severityColor[s] }}
+                    />
                     {s}
                   </span>
                   <span className="font-mono text-sm tabular-nums">

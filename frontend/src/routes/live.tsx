@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Loader2, RotateCcw, Upload } from "lucide-react";
 import { criticalEvent, pipelineStages, severityCounts, radioEvents } from "@/lib/demo-data";
-import { Panel, PageHeader, MetricCard } from "@/components/app/primitives";
+import { useDemoMode } from "@/lib/demo-context";
+import { Panel, PageHeader, MetricCard, EmptyState } from "@/components/app/primitives";
 import { CriticalHero } from "@/components/app/critical-hero";
 import { cn } from "@/lib/utils";
 
@@ -10,9 +11,15 @@ export const Route = createFileRoute("/live")({
   head: () => ({
     meta: [
       { title: "Live Analysis — Silent Co-Driver" },
-      { name: "description", content: "Simulated AI pipeline turning team radio into engineering intelligence." },
+      {
+        name: "description",
+        content: "Simulated AI pipeline turning team radio into engineering intelligence.",
+      },
       { property: "og:title", content: "Live Analysis — Silent Co-Driver" },
-      { property: "og:description", content: "Radio ingestion to multimodal fusion, step by step." },
+      {
+        property: "og:description",
+        content: "Radio ingestion to multimodal fusion, step by step.",
+      },
     ],
   }),
   component: LiveAnalysis,
@@ -23,6 +30,7 @@ function LiveAnalysis() {
   const [done, setDone] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [runKey, setRunKey] = useState(0);
+  const { demoMode } = useDemoMode();
 
   useEffect(() => {
     setStage(0);
@@ -33,11 +41,20 @@ function LiveAnalysis() {
       setStage(i);
       if (i >= pipelineStages.length) {
         clearInterval(id);
-        setTimeout(() => setDone(true), 400);
+        setTimeout(() => setDone(true), 500);
       }
-    }, 650);
+    }, 700);
     return () => clearInterval(id);
   }, [runKey]);
+
+  if (!demoMode) {
+    return (
+      <>
+        <PageHeader title="Live Analysis" subtitle="Frontend simulation of the analysis pipeline" />
+        <EmptyState message="Demo mode is off. Enable it in Settings to run the analysis pipeline." />
+      </>
+    );
+  }
 
   return (
     <>
@@ -65,10 +82,16 @@ function LiveAnalysis() {
             {pipelineStages.map((s, i) => {
               const state = i < stage ? "done" : i === stage ? "active" : "pending";
               return (
-                <li key={s.key} className="flex items-center gap-3 px-4 py-3">
+                <li
+                  key={s.key}
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 transition-colors",
+                    state === "active" && "bg-accent/40",
+                  )}
+                >
                   <span
                     className={cn(
-                      "flex size-6 items-center justify-center rounded-xs border font-mono text-[0.6rem]",
+                      "flex size-6 shrink-0 items-center justify-center rounded-xs border font-mono text-[0.6rem] transition-colors",
                       state === "done"
                         ? "border-ok text-ok"
                         : state === "active"
@@ -88,7 +111,12 @@ function LiveAnalysis() {
                     <div className="font-mono text-xs tracking-[0.1em] uppercase">{s.label}</div>
                     <div className="truncate text-xs text-muted-foreground">{s.detail}</div>
                   </div>
-                  <span className="label-xs">
+                  <span
+                    className={cn(
+                      "label-xs shrink-0",
+                      state === "done" ? "text-ok" : state === "active" ? "text-primary" : "",
+                    )}
+                  >
                     {state === "done" ? "OK" : state === "active" ? "RUN" : "IDLE"}
                   </span>
                 </li>
@@ -103,7 +131,7 @@ function LiveAnalysis() {
               <Upload className="size-5 text-muted-foreground" />
               <span className="font-mono text-xs uppercase">Upload radio clip</span>
               <span className="text-xs text-muted-foreground">
-                Demo only — files are not uploaded anywhere
+                Demo only — files are not processed or uploaded
               </span>
               <input
                 type="file"
@@ -131,13 +159,20 @@ function LiveAnalysis() {
             ) : (
               <div className="space-y-3">
                 <div className="font-mono text-sm tracking-[0.16em] uppercase text-ok">
-                  Analysis Complete
+                  ✓ Analysis Complete
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <MetricCard label="Events" value={String(radioEvents.length - 1).padStart(2, "0")} />
-                  <MetricCard label="Critical" value={String(severityCounts.CRITICAL).padStart(2, "0")} accent />
+                  <MetricCard label="Events" value={String(radioEvents.length).padStart(2, "0")} />
+                  <MetricCard
+                    label="Critical"
+                    value={String(severityCounts.CRITICAL).padStart(2, "0")}
+                    accent
+                  />
                   <MetricCard label="High" value={String(severityCounts.HIGH).padStart(2, "0")} />
-                  <MetricCard label="Medium" value={String(severityCounts.MEDIUM).padStart(2, "0")} />
+                  <MetricCard
+                    label="Medium"
+                    value={String(severityCounts.MEDIUM).padStart(2, "0")}
+                  />
                 </div>
                 <Link to="/events" className="block label-xs hover:text-primary">
                   View all events →
@@ -150,6 +185,7 @@ function LiveAnalysis() {
 
       {done && (
         <div className="mt-4">
+          <p className="mb-2 label-xs">Critical event detected:</p>
           <CriticalHero event={criticalEvent} />
         </div>
       )}

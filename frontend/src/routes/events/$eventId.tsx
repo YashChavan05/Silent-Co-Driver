@@ -1,11 +1,10 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { getEvent, session } from "@/lib/demo-data";
+import { getEvent, session, severityColor } from "@/lib/demo-data";
 import { Panel, SeverityBadge, MetricCard } from "@/components/app/primitives";
 import { AiAnalysisPanel } from "@/components/app/ai-analysis";
 import { DriverStateGauge } from "@/components/app/driver-state-gauge";
 import { Waveform, useDemoPlayback } from "@/components/app/radio-event-item";
-import { severityColor } from "@/lib/demo-data";
 import { TrackMap } from "@/components/app/track-map";
 
 export const Route = createFileRoute("/events/$eventId")({
@@ -16,15 +15,26 @@ export const Route = createFileRoute("/events/$eventId")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
-      return { meta: [{ title: "Event not found — Silent Co-Driver" }, { name: "robots", content: "noindex" }] };
+      return {
+        meta: [
+          { title: "Event not found — Silent Co-Driver" },
+          { name: "robots", content: "noindex" },
+        ],
+      };
     }
     const t = `${loaderData.event.issue} — Event Analysis`;
     return {
       meta: [
         { title: `${t} | Silent Co-Driver` },
-        { name: "description", content: `${loaderData.event.issue} at ${loaderData.event.location}, lap ${loaderData.event.lap}.` },
+        {
+          name: "description",
+          content: `${loaderData.event.issue} at ${loaderData.event.location}, lap ${loaderData.event.lap}.`,
+        },
         { property: "og:title", content: t },
-        { property: "og:description", content: `AI engineering analysis for ${loaderData.event.issue}.` },
+        {
+          property: "og:description",
+          content: `AI engineering analysis for ${loaderData.event.issue}.`,
+        },
       ],
     };
   },
@@ -36,9 +46,11 @@ function EventNotFound() {
   return (
     <div className="panel p-8 text-center">
       <h1 className="font-mono text-lg uppercase">Event not found</h1>
-      <p className="mt-2 text-sm text-muted-foreground">This event is not part of the demo session.</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        This event is not part of the demo session.
+      </p>
       <Link to="/events" className="mt-4 inline-block label-xs hover:text-primary">
-        Back to events →
+        ← Back to events
       </Link>
     </div>
   );
@@ -50,11 +62,18 @@ function EventDetail() {
 
   return (
     <>
-      <Link to="/events" className="mb-4 inline-flex items-center gap-1.5 label-xs hover:text-primary">
+      <Link
+        to="/events"
+        className="mb-4 inline-flex items-center gap-1.5 label-xs hover:text-primary"
+      >
         <ArrowLeft className="size-3" /> All events
       </Link>
 
-      <div className="panel mb-4 p-5" style={{ borderLeft: `3px solid ${severityColor[event.severity]}` }}>
+      {/* Header */}
+      <div
+        className="panel mb-4 p-5"
+        style={{ borderLeft: `3px solid ${severityColor[event.severity]}` }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-mono text-2xl tracking-[0.06em] uppercase">{event.issue}</h1>
@@ -67,16 +86,21 @@ function EventDetail() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
+        {/* Left column: radio + AI + performance */}
         <div className="space-y-4 xl:col-span-2">
           <Panel
             title="Driver Radio Transcript"
             action={
               <button type="button" onClick={toggle} className="label-xs hover:text-primary">
-                {playing ? "Pause" : "Play"}
+                {playing ? "⏸ Pause" : "▶ Play"}
               </button>
             }
           >
-            <Waveform data={event.waveform} progress={progress} color={severityColor[event.severity]} />
+            <Waveform
+              data={event.waveform}
+              progress={progress}
+              color={severityColor[event.severity]}
+            />
             <p className="mt-3 text-sm">&ldquo;{event.transcript}&rdquo;</p>
           </Panel>
 
@@ -97,16 +121,19 @@ function EventDetail() {
           </Panel>
         </div>
 
+        {/* Right column: driver state + location + navigation */}
         <div className="space-y-4">
           <Panel title="Driver State">
             <DriverStateGauge value={event.vocalState} baseline={event.baseline} />
             <dl className="mt-4 space-y-2">
-              {[
-                ["State", event.driverState],
-                ["Baseline", String(event.baseline)],
-                ["Deviation", `+${event.vocalState - event.baseline}`],
-                ["Component", event.component],
-              ].map(([k, v]) => (
+              {(
+                [
+                  ["State", event.driverState],
+                  ["Baseline", String(event.baseline)],
+                  ["Deviation", `+${event.vocalState - event.baseline}`],
+                  ["Component", event.component],
+                ] as const
+              ).map(([k, v]) => (
                 <div key={k} className="flex justify-between border-b border-border pb-1.5">
                   <dt className="label-xs">{k}</dt>
                   <dd className="font-mono text-xs">{v}</dd>
@@ -115,20 +142,23 @@ function EventDetail() {
             </dl>
           </Panel>
 
-          <Panel title="Location">
+          <Panel title="Location on Circuit">
             <TrackMap compact selectedId={event.id} />
           </Panel>
 
           <Panel title="Continue Investigation" bodyClassName="flex flex-col gap-2">
-            {[
-              { to: "/track", label: "Open Track Intelligence" },
-              { to: "/performance", label: "Open Performance" },
-              { to: "/radio", label: "Open Radio Intelligence" },
-            ].map((l) => (
+            {(
+              [
+                { to: "/track", label: "Track Intelligence" },
+                { to: "/performance", label: "Performance" },
+                { to: "/radio", label: "Radio Intelligence" },
+                { to: "/driver", label: "Driver Intelligence" },
+              ] as const
+            ).map((l) => (
               <Link
                 key={l.to}
                 to={l.to}
-                className="border border-border px-3 py-2 font-mono text-[0.65rem] tracking-[0.1em] uppercase transition-colors hover:border-primary hover:text-primary"
+                className="border border-border px-3 py-2 font-mono text-[0.65rem] tracking-[0.1em] uppercase transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 {l.label} →
               </Link>

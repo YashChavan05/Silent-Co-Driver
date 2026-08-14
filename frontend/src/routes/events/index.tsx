@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { radioEvents, type Severity } from "@/lib/demo-data";
+import { useDemoMode } from "@/lib/demo-context";
 import { Panel, PageHeader, SeverityBadge, EmptyState } from "@/components/app/primitives";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/events/")({
   head: () => ({
     meta: [
       { title: "Critical Events — Silent Co-Driver" },
-      { name: "description", content: "Filterable table of detected race events with severity and performance impact." },
+      {
+        name: "description",
+        content: "Filterable table of detected race events with severity and performance impact.",
+      },
       { property: "og:title", content: "Critical Events — Silent Co-Driver" },
       { property: "og:description", content: "Every detected issue, ranked by severity." },
     ],
@@ -21,11 +25,28 @@ const FILTERS = ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 function EventsPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
   const navigate = useNavigate();
+  const { demoMode } = useDemoMode();
+
+  if (!demoMode) {
+    return (
+      <>
+        <PageHeader
+          title="Critical Events"
+          subtitle="Detected issues correlated with driver state and lap performance."
+        />
+        <EmptyState message="Demo mode is off. Enable it in Settings to view events." />
+      </>
+    );
+  }
+
   const rows = radioEvents.filter((e) => filter === "ALL" || e.severity === (filter as Severity));
 
   return (
     <>
-      <PageHeader title="Critical Events" subtitle="Detected issues correlated with driver state and lap performance." />
+      <PageHeader
+        title="Critical Events"
+        subtitle="Detected issues correlated with driver state and lap performance."
+      />
 
       <div className="mb-4 flex flex-wrap gap-1">
         {FILTERS.map((f) => (
@@ -34,10 +55,10 @@ function EventsPage() {
             type="button"
             onClick={() => setFilter(f)}
             className={cn(
-              "rounded-xs border px-3 py-1.5 font-mono text-[0.62rem] tracking-[0.12em] uppercase transition-colors",
+              "rounded-xs border px-3 py-1.5 font-mono text-[0.62rem] tracking-[0.12em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               filter === f
                 ? "border-primary bg-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:text-foreground",
+                : "border-border text-muted-foreground hover:border-foreground hover:text-foreground",
             )}
           >
             {f}
@@ -53,7 +74,15 @@ function EventsPage() {
             <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="border-b border-border">
-                  {["Time", "Lap", "Location", "Issue", "Driver State", "Severity", "Perf. Impact"].map((h) => (
+                  {[
+                    "Time",
+                    "Lap",
+                    "Location",
+                    "Issue",
+                    "Driver State",
+                    "Severity",
+                    "Perf. Impact",
+                  ].map((h) => (
                     <th key={h} className="label-xs px-4 py-2.5">
                       {h}
                     </th>
@@ -65,7 +94,14 @@ function EventsPage() {
                   <tr
                     key={e.id}
                     onClick={() => navigate({ to: "/events/$eventId", params: { eventId: e.id } })}
-                    className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-accent/50"
+                    className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    tabIndex={0}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Enter" || ev.key === " ") {
+                        navigate({ to: "/events/$eventId", params: { eventId: e.id } });
+                      }
+                    }}
+                    role="button"
                   >
                     <td className="px-4 py-3 font-mono text-xs tabular-nums">{e.time}</td>
                     <td className="px-4 py-3 font-mono text-xs">{e.lap}</td>
@@ -75,7 +111,9 @@ function EventsPage() {
                     <td className="px-4 py-3">
                       <SeverityBadge severity={e.severity} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-primary">+{e.lapDelta.toFixed(1)}s</td>
+                    <td className="px-4 py-3 font-mono text-xs text-primary">
+                      +{e.lapDelta.toFixed(1)}s
+                    </td>
                   </tr>
                 ))}
               </tbody>

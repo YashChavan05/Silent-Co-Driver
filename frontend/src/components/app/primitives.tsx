@@ -3,6 +3,29 @@ import type { ReactNode } from "react";
 import type { Severity } from "@/lib/demo-data";
 import { severityColor } from "@/lib/demo-data";
 
+// ── Shared recharts tooltip ──────────────────────────────────────────────────
+export function ChartTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { dataKey: string; name: string; value: unknown; color: string }[];
+  label?: string | number;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="panel px-3 py-2 font-mono text-xs shadow-sm">
+      {label !== undefined && <div className="label-xs mb-1">Lap {label}</div>}
+      {payload.map((p) => (
+        <div key={p.dataKey} className="tabular-nums" style={{ color: p.color }}>
+          {p.name}: {typeof p.value === "number" ? p.value.toFixed(2) : String(p.value ?? "")}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Panel({
   title,
   action,
