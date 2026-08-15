@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { severityColor, type RadioEvent } from "@/lib/demo-data";
 import { SeverityBadge } from "./primitives";
 
+// ── Waveform visualiser ───────────────────────────────────────────────────────
+
 export function Waveform({
   data,
   progress,
@@ -20,7 +22,7 @@ export function Waveform({
         return (
           <span
             key={i}
-            className="flex-1 rounded-full"
+            className="flex-1 rounded-full transition-colors"
             style={{
               height: `${Math.max(10, v)}%`,
               backgroundColor: played ? color : "var(--border)",
@@ -31,6 +33,8 @@ export function Waveform({
     </div>
   );
 }
+
+// ── Simulated playback hook (demo / no audio URL) ─────────────────────────────
 
 export function useDemoPlayback(duration: number) {
   const [playing, setPlaying] = useState(false);
@@ -60,6 +64,84 @@ export function useDemoPlayback(duration: number) {
   return { playing, progress, toggle: () => setPlaying((p) => !p) };
 }
 
+// ── Real audio playback hook (Cloudinary URL) ─────────────────────────────────
+
+function useRealPlayback(audioUrl: string, waveformLength: number) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const rafRef = useRef<number | null>(null);
+
+  // Create audio element once
+  useEffect(() => {
+    const audio = new Audio(audioUrl);
+    audio.preload = "metadata";
+    audio.crossOrigin = "anonymous";
+
+    audio.addEventListener("ended", () => {
+      setPlaying(false);
+      setProgress(0);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    });
+
+    audioRef.current = audio;
+    return () => {
+      audio.pause();
+      audio.src = "";
+    };
+  }, [audioUrl]);
+
+  // Animate waveform progress using requestAnimationFrame
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (playing) {
+      const tick = () => {
+        if (!audio.duration || audio.paused) return;
+        setProgress(audio.currentTime / audio.duration);
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } else {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    }
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [playing]);
+
+  const toggle = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      audio.play().catch(console.error);
+      setPlaying(true);
+    }
+  };
+
+  return { playing, progress, toggle };
+}
+
+// ── Unified playback hook — picks real or simulated ───────────────────────────
+
+export function useAudioPlayback(event: RadioEvent) {
+  const hasReal = !!event.audioUrl;
+
+  // Always call both hooks — React rules require consistent hook order.
+  // We just use whichever result matches hasReal.
+  const demo = useDemoPlayback(event.duration);
+  const real = useRealPlayback(event.audioUrl ?? "", event.waveform.length);
+
+  return hasReal ? real : demo;
+}
+
+// ── RadioEventItem card ───────────────────────────────────────────────────────
+
 export function RadioEventItem({
   event,
   selected,
@@ -69,7 +151,7 @@ export function RadioEventItem({
   selected?: boolean;
   onSelect?: () => void;
 }) {
-  const { playing, progress, toggle } = useDemoPlayback(event.duration);
+  const { playing, progress, toggle } = useAudioPlayback(event);
   const color = severityColor[event.severity];
 
   return (
@@ -86,6 +168,7 @@ export function RadioEventItem({
           <button
             type="button"
             aria-label={playing ? "Pause radio" : "Play radio"}
+            title={event.audioUrl ? "Play recording" : "Simulated playback"}
             onClick={(e) => {
               e.stopPropagation();
               toggle();
@@ -94,8 +177,13 @@ export function RadioEventItem({
           >
             {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
           </button>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">{event.time}</span>
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            {event.time}
+          </span>
           <span className="font-mono text-xs text-muted-foreground">LAP {event.lap}</span>
+          {event.audioUrl && (
+            <span className="font-mono text-[0.55rem] uppercase text-ok">● live</span>
+          )}
         </div>
         <SeverityBadge severity={event.severity} />
       </div>

@@ -1,4 +1,4 @@
-import { radioEvents, severityColor, type RadioEvent } from "@/lib/demo-data";
+import { radioEvents as demoEvents, severityColor, type RadioEvent } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 
 const PATH =
@@ -19,12 +19,17 @@ export function TrackMap({
   selectedId,
   onSelect,
   compact,
+  events,
 }: {
   selectedId?: string;
   onSelect?: (e: RadioEvent) => void;
   compact?: boolean;
+  /** Pass live API events here; falls back to demo events if omitted. */
+  events?: RadioEvent[];
 }) {
-  const markers = radioEvents.map((e) => {
+  const sourceEvents = events ?? demoEvents;
+
+  const markers = sourceEvents.map((e) => {
     const corner = CORNERS.find((c) => c.n === e.turn);
     return { event: e, pos: corner ?? { x: 205, y: 82 } };
   });
@@ -47,32 +52,17 @@ export function TrackMap({
           strokeDasharray="6 6"
           strokeLinejoin="round"
         />
-        {/* start/finish */}
         <line x1="48" y1="200" x2="72" y2="200" stroke="var(--foreground)" strokeWidth="3" />
         {!compact && (
           <>
-            <text x="88" y="196" className="fill-muted-foreground font-mono" fontSize="9">
-              S/F
-            </text>
-            <text x="150" y="60" className="fill-muted-foreground font-mono" fontSize="9">
-              SECTOR 1
-            </text>
-            <text x="284" y="205" className="fill-muted-foreground font-mono" fontSize="9">
-              S2
-            </text>
-            <text x="120" y="384" className="fill-muted-foreground font-mono" fontSize="9">
-              SECTOR 3
-            </text>
+            <text x="88" y="196" className="fill-muted-foreground font-mono" fontSize="9">S/F</text>
+            <text x="150" y="60" className="fill-muted-foreground font-mono" fontSize="9">SECTOR 1</text>
+            <text x="284" y="205" className="fill-muted-foreground font-mono" fontSize="9">S2</text>
+            <text x="120" y="384" className="fill-muted-foreground font-mono" fontSize="9">SECTOR 3</text>
           </>
         )}
         {CORNERS.map((c) => (
-          <text
-            key={c.n}
-            x={c.x + 12}
-            y={c.y - 8}
-            className="fill-muted-foreground font-mono"
-            fontSize="9"
-          >
+          <text key={c.n} x={c.x + 12} y={c.y - 8} className="fill-muted-foreground font-mono" fontSize="9">
             T{c.n}
           </text>
         ))}
@@ -87,12 +77,7 @@ export function TrackMap({
             >
               {event.severity === "CRITICAL" && (
                 <circle cx={pos.x} cy={pos.y} r="16" fill={color} opacity="0.16">
-                  <animate
-                    attributeName="r"
-                    values="13;20;13"
-                    dur="2.4s"
-                    repeatCount="indefinite"
-                  />
+                  <animate attributeName="r" values="13;20;13" dur="2.4s" repeatCount="indefinite" />
                 </circle>
               )}
               <circle
@@ -106,12 +91,9 @@ export function TrackMap({
             </g>
           );
         })}
-        {/* car */}
         <g>
           <circle cx={CAR.x} cy={CAR.y} r="4" fill="var(--foreground)" />
-          <text x={CAR.x - 26} y={CAR.y + 20} className="fill-foreground font-mono" fontSize="9">
-            #27
-          </text>
+          <text x={CAR.x - 26} y={CAR.y + 20} className="fill-foreground font-mono" fontSize="9">#27</text>
         </g>
       </svg>
       {!compact && (

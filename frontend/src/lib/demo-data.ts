@@ -16,6 +16,7 @@ export type RadioEvent = {
   lapDelta: number;
   duration: number;
   waveform: number[];
+  audioUrl?: string;        // Cloudinary CDN URL — present on real uploaded events
   probableCause: string;
   evidence: string[];
   investigation: string[];

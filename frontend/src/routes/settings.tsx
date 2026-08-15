@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { radioEvents, session } from "@/lib/demo-data";
 import { useDemoMode } from "@/lib/demo-context";
+import { useHealth } from "@/lib/api-hooks";
 import { Panel, PageHeader } from "@/components/app/primitives";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Switch } from "@/components/ui/switch";
@@ -10,10 +11,7 @@ export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Settings — Silent Co-Driver" },
-      {
-        name: "description",
-        content: "Appearance, demo mode and system status for the Silent Co-Driver frontend.",
-      },
+      { name: "description", content: "Appearance, demo mode and system status." },
       { property: "og:title", content: "Settings — Silent Co-Driver" },
       { property: "og:description", content: "Theme, demo session and connection status." },
     ],
@@ -44,19 +42,22 @@ function StatusRow({ label, value, state }: { label: string; value: string; stat
 
 function SettingsPage() {
   const { demoMode, setDemoMode, resetDemo } = useDemoMode();
+  const { data: health } = useHealth();
+
+  const backendConnected = health?.status === "ok" || health?.status === "degraded";
+  const dbConnected = health?.database?.connected === true;
 
   return (
     <>
       <PageHeader
         title="Settings"
-        subtitle="Frontend-only build. No backend, no API keys, no external services."
+        subtitle="Appearance, demo mode and system connection status."
       />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Appearance">
           <p className="mb-3 text-sm text-muted-foreground">
-            Choose Light, Dark or follow your system. The selection is stored locally and persists
-            across reloads.
+            Choose Light, Dark or follow your system. The selection persists across reloads.
           </p>
           <ThemeToggle withLabels />
         </Panel>
@@ -68,7 +69,16 @@ function SettingsPage() {
             value={demoMode ? "Available" : "Disabled"}
             state={demoMode ? "on" : "off"}
           />
-          <StatusRow label="Backend" value="Not connected" state="off" />
+          <StatusRow
+            label="Backend API"
+            value={backendConnected ? "Connected" : "Not connected"}
+            state={backendConnected ? "on" : "off"}
+          />
+          <StatusRow
+            label="MongoDB Atlas"
+            value={dbConnected ? "Connected" : "Not connected"}
+            state={dbConnected ? "on" : "off"}
+          />
         </Panel>
 
         <Panel title="Demo Session">
@@ -76,7 +86,7 @@ function SettingsPage() {
             <div>
               <div className="font-mono text-xs uppercase">Demo Mode</div>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Show all screens with the local demo dataset. Turn off to see empty states.
+                On: show built-in demo data. Off: fetch real data from backend API.
               </p>
             </div>
             <Switch
@@ -85,8 +95,8 @@ function SettingsPage() {
                 setDemoMode(v);
                 toast(
                   v
-                    ? "Demo mode enabled — demo data visible across all pages"
-                    : "Demo mode disabled — pages will show empty states",
+                    ? "Demo mode enabled — showing built-in demo data"
+                    : "Demo mode disabled — fetching real data from backend",
                 );
               }}
             />
@@ -119,15 +129,16 @@ function SettingsPage() {
 
         <Panel title="About">
           <p className="text-sm text-muted-foreground">
-            Silent Co-Driver is a race-engineering intelligence interface. This build is a frontend
-            prototype: all radio, telemetry and analysis output comes from a local demo dataset and
-            is ready to be wired to a real backend. No data ever leaves the browser.
+            Silent Co-Driver is a race-engineering AI platform. Upload driver radio audio
+            to get real-time transcription, vocal state analysis, issue detection and
+            engineering investigation steps — powered by Groq Whisper and Llama 3.
           </p>
           <div className="mt-4 space-y-1.5">
             {[
-              ["Version", "0.1.0-demo"],
-              ["Runtime", "React 19 · TanStack Router"],
-              ["Charts", "Recharts 2"],
+              ["Version", "0.1.0"],
+              ["Frontend", "React 19 · TanStack Router"],
+              ["Backend", "FastAPI · MongoDB Atlas"],
+              ["AI", "Groq Whisper + Llama 3"],
               ["Styling", "Tailwind CSS v4"],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between">

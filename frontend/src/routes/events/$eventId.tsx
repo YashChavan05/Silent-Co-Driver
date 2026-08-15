@@ -1,84 +1,73 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
-import { getEvent, session, severityColor } from "@/lib/demo-data";
-import { Panel, SeverityBadge, MetricCard } from "@/components/app/primitives";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { getEvent, session as demoSession, severityColor } from "@/lib/demo-data";
+import { useEvent } from "@/lib/api-hooks";
+import { Panel, SeverityBadge, MetricCard, EmptyState } from "@/components/app/primitives";
 import { AiAnalysisPanel } from "@/components/app/ai-analysis";
 import { DriverStateGauge } from "@/components/app/driver-state-gauge";
-import { Waveform, useDemoPlayback } from "@/components/app/radio-event-item";
+import { Waveform, useAudioPlayback } from "@/components/app/radio-event-item";
 import { TrackMap } from "@/components/app/track-map";
+import type { RadioEvent } from "@/lib/demo-data";
 
 export const Route = createFileRoute("/events/$eventId")({
-  loader: ({ params }) => {
-    const event = getEvent(params.eventId);
-    if (!event) throw notFound();
-    return { event };
-  },
-  head: ({ loaderData }) => {
-    if (!loaderData) {
-      return {
-        meta: [
-          { title: "Event not found — Silent Co-Driver" },
-          { name: "robots", content: "noindex" },
-        ],
-      };
-    }
-    const t = `${loaderData.event.issue} — Event Analysis`;
-    return {
-      meta: [
-        { title: `${t} | Silent Co-Driver` },
-        {
-          name: "description",
-          content: `${loaderData.event.issue} at ${loaderData.event.location}, lap ${loaderData.event.lap}.`,
-        },
-        { property: "og:title", content: t },
-        {
-          property: "og:description",
-          content: `AI engineering analysis for ${loaderData.event.issue}.`,
-        },
-      ],
-    };
-  },
-  notFoundComponent: EventNotFound,
-  component: EventDetail,
+  head: ({ params }) => ({
+    meta: [
+      { title: "Event Analysis — Silent Co-Driver" },
+      { name: "description", content: `AI engineering analysis for event ${params.eventId}.` },
+    ],
+  }),
+  component: EventDetailPage,
 });
 
-function EventNotFound() {
-  return (
-    <div className="panel p-8 text-center">
-      <h1 className="font-mono text-lg uppercase">Event not found</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        This event is not part of the demo session.
-      </p>
-      <Link to="/events" className="mt-4 inline-block label-xs hover:text-primary">
-        ← Back to events
-      </Link>
-    </div>
-  );
+function EventDetailPage() {
+  const { eventId } = Route.useParams();
+
+  // Try demo data first, then fall back to API
+  const demoEvent = getEvent(eventId);
+  const { data: apiEvent, isLoading, isError } = useEvent(demoEvent ? "" : eventId);
+
+  const event: RadioEvent | undefined = demoEvent ?? apiEvent;
+
+  if (!demoEvent && isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20 gap-3 text-muted-foreground font-mono text-xs uppercase">
+        <Loader2 className="size-4 animate-spin" /> Loading event…
+      </div>
+    );
+  }
+
+  if (!event || isError) {
+    return (
+      <div className="panel p-8 text-center">
+        <h1 className="font-mono text-lg uppercase">Event not found</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This event ID does not exist in demo data or the backend.
+        </p>
+        <Link to="/events" className="mt-4 inline-block label-xs hover:text-primary">
+          ← Back to events
+        </Link>
+      </div>
+    );
+  }
+
+  return <EventDetail event={event} />;
 }
 
-function EventDetail() {
-  const { event } = Route.useLoaderData();
-  const { progress, playing, toggle } = useDemoPlayback(event.duration);
+function EventDetail({ event }: { event: RadioEvent }) {
+  const { progress, playing, toggle } = useAudioPlayback(event);
 
   return (
     <>
-      <Link
-        to="/events"
-        className="mb-4 inline-flex items-center gap-1.5 label-xs hover:text-primary"
-      >
+      <Link to="/events" className="mb-4 inline-flex items-center gap-1.5 label-xs hover:text-primary">
         <ArrowLeft className="size-3" /> All events
       </Link>
 
-      {/* Header */}
-      <div
-        className="panel mb-4 p-5"
-        style={{ borderLeft: `3px solid ${severityColor[event.severity]}` }}
-      >
+      <div className="panel mb-4 p-5" style={{ borderLeft: `3px solid ${severityColor[event.severity]}` }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-mono text-2xl tracking-[0.06em] uppercase">{event.issue}</h1>
             <p className="mt-1 font-mono text-xs uppercase text-muted-foreground">
-              {event.location} · Lap {event.lap} · {event.time} · {session.circuit}
+              {event.location} · Lap {event.lap} · {event.time}
             </p>
           </div>
           <SeverityBadge severity={event.severity} />
@@ -86,21 +75,16 @@ function EventDetail() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        {/* Left column: radio + AI + performance */}
         <div className="space-y-4 xl:col-span-2">
           <Panel
             title="Driver Radio Transcript"
             action={
               <button type="button" onClick={toggle} className="label-xs hover:text-primary">
-                {playing ? "⏸ Pause" : "▶ Play"}
+                {playing ? "⏸ Pause" : event.audioUrl ? "▶ Play Recording" : "▶ Simulate"}
               </button>
             }
           >
-            <Waveform
-              data={event.waveform}
-              progress={progress}
-              color={severityColor[event.severity]}
-            />
+            <Waveform data={event.waveform} progress={progress} color={severityColor[event.severity]} />
             <p className="mt-3 text-sm">&ldquo;{event.transcript}&rdquo;</p>
           </Panel>
 
@@ -109,7 +93,7 @@ function EventDetail() {
           <Panel title="Lap / Sector Performance">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <MetricCard label="Lap Delta" value={`+${event.lapDelta.toFixed(1)}s`} accent />
-              {session.sectors.map((s) => (
+              {demoSession.sectors.map((s) => (
                 <MetricCard
                   key={s.name}
                   label={s.name}
@@ -121,7 +105,6 @@ function EventDetail() {
           </Panel>
         </div>
 
-        {/* Right column: driver state + location + navigation */}
         <div className="space-y-4">
           <Panel title="Driver State">
             <DriverStateGauge value={event.vocalState} baseline={event.baseline} />
