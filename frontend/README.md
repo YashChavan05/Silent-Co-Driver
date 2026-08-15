@@ -1,89 +1,67 @@
-# Silent Co-Driver — AI Race Engineering Intelligence
+# Silent Co-Driver — Frontend
 
-A polished, fully functional F1/motorsport race-engineering dashboard built with React, TanStack Start, and TanStack Router. It runs entirely on the frontend using realistic demo data — no backend, API keys, or external services required.
-
-## Features
-
-- **Overview** — Race command center with lap/sector times, driver-state gauge, critical event hero, radio timeline, and circuit mini-map
-- **Live Analysis** — Simulated AI pipeline animating through audio ingestion → speech recognition → vocal state → semantic analysis → event detection
-- **Radio Intelligence** — Professional radio timeline with transcripts, waveform visuals, severity badges, and driver-state indicators
-- **Critical Events** — Filterable event table (Critical / High / Medium / Low) with drill-down to full event detail
-- **Event Detail** — Premium race-engineering analysis page with AI evidence chain, probable cause, performance impact, and investigation steps
-- **Track Intelligence** — SVG circuit map with corner numbers, sectors, driver position, and clickable event markers
-- **Performance** — Telemetry-style charts: lap delta, sector comparison, driver-state trend, baseline comparison, critical-event markers
-- **Driver Intelligence** — Vocal state vs. baseline comparison with trend charts
-- **Settings** — Light / Dark / System theme switching, demo mode controls, and connection status
+React 19 dashboard for the Silent Co-Driver AI race engineering platform.
 
 ## Tech Stack
 
-- [React 19](https://react.dev/)
-- [TanStack Start](https://tanstack.com/start) + [TanStack Router](https://tanstack.com/router)
-- [TanStack Query](https://tanstack.com/query)
-- [Tailwind CSS v4](https://tailwindcss.com/)
-- [Radix UI](https://www.radix-ui.com/) primitives via [shadcn/ui](https://ui.shadcn.com/)
-- [Recharts](https://recharts.org/) for telemetry charts
-- [Lucide React](https://lucide.dev/) icons
+| | |
+|---|---|
+| Framework | React 19 + TanStack Start (SSR) |
+| Routing | TanStack Router (file-based) |
+| Data fetching | TanStack Query |
+| Charts | Recharts |
+| Styling | Tailwind CSS v4 + shadcn/ui |
+| Icons | Lucide React |
+| Runtime | Bun |
 
 ## Getting Started
 
-You need [Node.js](https://nodejs.org/) (v20+) and [Bun](https://bun.sh/) (recommended) or npm.
-
 ```sh
-git clone <your-repository-url>
-cd Silent-Co-Driver
-
-# Install dependencies
 bun install
-# or: npm install
-
-# Start the development server
-bun run dev
-# or: npm run dev
+bun run dev       # http://localhost:3000
+bun run build     # production build
+bun run lint      # ESLint
+bun run format    # Prettier
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+## Pages
 
-## Available Scripts
+| Route | Description |
+|---|---|
+| `/overview` | Race command center — session metrics, critical event, lap chart, event timeline |
+| `/live` | Upload audio → real AI pipeline (demo mode: animated simulation) |
+| `/radio` | Radio timeline with real waveform playback |
+| `/events` | Filterable events table |
+| `/events/:id` | Full event detail — transcript, AI analysis, driver state, investigation |
+| `/performance` | Lap delta chart, sector comparison, driver state trend |
+| `/track` | SVG circuit map with event markers |
+| `/driver` | Driver vocal state vs baseline charts |
+| `/settings` | Theme, demo mode, backend status |
 
-| Command           | Description                       |
-| ----------------- | --------------------------------- |
-| `bun run dev`     | Start development server with HMR |
-| `bun run build`   | Production build                  |
-| `bun run preview` | Preview the production build      |
-| `bun run lint`    | Run ESLint                        |
-| `bun run format`  | Format code with Prettier         |
+## Modes
 
-## Project Structure
+**Demo mode ON** (default) — all pages use the built-in Monaco demo session from `src/lib/demo-data.ts`. No backend required.
+
+**Demo mode OFF** — all pages fetch real data from the backend API at `http://localhost:8000/api`. Toggle in Settings.
+
+## Audio Playback
+
+- Events with a real uploaded audio clip show a **● live** badge and play the actual recording via Cloudinary CDN URL
+- Demo events use simulated waveform animation (no real audio)
+
+## Backend API
+
+The frontend expects the backend at `http://localhost:8000`. All fetch functions are in `src/lib/api.ts`. React Query hooks are in `src/lib/api-hooks.ts`.
+
+Key endpoints used:
 
 ```
-src/
-├── components/
-│   ├── app/          # Application-specific components
-│   └── ui/           # shadcn/ui base components
-├── hooks/            # Custom React hooks
-├── lib/
-│   ├── demo-data.ts  # Centralised demo dataset
-│   ├── theme.tsx     # Theme context and provider
-│   └── utils.ts      # Utility helpers
-├── routes/           # File-based routes (TanStack Router)
-├── router.tsx        # Router factory
-├── server.ts         # SSR server entry
-└── start.ts          # TanStack Start middleware
+GET  /api/session          → top bar session data
+GET  /api/events           → radio event list
+GET  /api/events/:id       → single event detail
+GET  /api/events/critical  → top critical event
+GET  /api/telemetry/laps   → lap chart data
+GET  /api/telemetry/sectors → sector comparison
+POST /api/upload           → audio upload + AI analysis
+GET  /api/health           → backend + Atlas status
 ```
-
-## Demo Session
-
-All screens share a single centrally-managed demo dataset:
-
-| Field       | Value                    |
-| ----------- | ------------------------ |
-| Race        | RACE 01 — Monaco Circuit |
-| Driver      | #27 A. Driver            |
-| Lap         | 17 / 57                  |
-| Position    | P3                       |
-| Tyre        | Medium                   |
-| Temperature | 26 °C                    |
-
-## License
-
-MIT

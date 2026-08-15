@@ -1,113 +1,149 @@
 # Silent Co-Driver — Backend
 
-FastAPI backend for the Silent Co-Driver AI race engineering intelligence platform.
+FastAPI backend for the Silent Co-Driver AI race engineering platform.
 
-## Stack
+## Tech Stack
 
-| Layer | Technology |
+| | |
 |---|---|
-| Framework | FastAPI 0.115 |
-| Server | Uvicorn |
-| Database | MongoDB via Motor (async) |
+| Framework | FastAPI 0.115 + Uvicorn |
+| Database | MongoDB Atlas via Motor (async) |
 | Config | Pydantic Settings + `.env` |
-| AI (next phase) | Groq (Whisper + Llama 3) |
-| Racing data (next phase) | OpenF1 REST API |
+| AI — Transcription | Groq Whisper large-v3 |
+| AI — Analysis | Groq Llama 3.3 70B Versatile |
+| Audio Storage | Cloudinary CDN |
+| HTTP client | httpx (for future OpenF1 integration) |
 
 ## Getting Started
 
-### 1. Create and activate a virtual environment
-
 ```sh
 cd backend
+
+# Create virtual environment
 python -m venv .venv
+.venv\Scripts\activate        # Windows
+source .venv/bin/activate     # macOS/Linux
 
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
-source .venv/bin/activate
-```
-
-### 2. Install dependencies
-
-```sh
+# Install dependencies
 pip install -r requirements.txt
-```
 
-### 3. Configure environment
-
-```sh
+# Configure environment
 cp .env.example .env
-# Edit .env — at minimum set MONGODB_URI if not running locally
-```
+# Edit .env — set MONGODB_URI, GROQ_API_KEY, CLOUDINARY_* credentials
 
-### 4. Start MongoDB
+# Seed demo data into MongoDB Atlas
+python -m scripts.seed_db
 
-Local (requires [MongoDB Community](https://www.mongodb.com/try/download/community)):
-```sh
-mongod
-```
-Or use [MongoDB Atlas](https://www.mongodb.com/atlas) free tier and set `MONGODB_URI` in `.env`.
-
-### 5. Run the development server
-
-```sh
+# Start development server
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API is now available at:
+API available at `http://localhost:8000`  
+Swagger UI at `http://localhost:8000/docs`
 
-| URL | Description |
+## Environment Variables
+
+| Variable | Description |
 |---|---|
-| `http://localhost:8000/api/health` | Health check |
-| `http://localhost:8000/docs` | Interactive Swagger UI |
-| `http://localhost:8000/redoc` | ReDoc documentation |
+| `MONGODB_URI` | MongoDB Atlas connection string |
+| `MONGODB_DB` | Database name (default: `silent_co_driver`) |
+| `GROQ_API_KEY` | Groq API key (Whisper + Llama 3) |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| `CORS_ORIGINS` | Allowed frontend origins (default: `http://localhost:3000`) |
 
 ## API Endpoints
 
-### Implemented
-
+### Health
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/health` | API + MongoDB status |
 
-### Placeholder (501 — next phase)
-
+### Session
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/session` | Current race session |
-| `GET` | `/api/events` | List radio events |
+| `GET` | `/api/session` | Current active race session |
+
+### Events
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/events` | List radio events (optional `?severity=` filter) |
+| `GET` | `/api/events/critical` | Top critical event for active session |
 | `GET` | `/api/events/{id}` | Single event detail |
+
+### Telemetry
+| Method | Path | Description |
+|---|---|---|
 | `GET` | `/api/telemetry/laps` | Lap-by-lap data |
 | `GET` | `/api/telemetry/sectors` | Sector comparison |
+
+### Analysis
+| Method | Path | Description |
+|---|---|---|
 | `GET` | `/api/pipeline/stages` | Pipeline stage definitions |
-| `POST` | `/api/analysis/run` | Submit audio for analysis |
-| `GET` | `/api/analysis/status/{job_id}` | Poll analysis job |
+| `GET` | `/api/analysis/{event_id}` | Analysis result for an event |
+
+### Upload (AI Pipeline)
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/upload` | Upload audio → Whisper → Llama 3 → Cloudinary → MongoDB |
+
+## AI Pipeline (`POST /api/upload`)
+
+```
+Audio file (mp3/wav/m4a, up to 100MB)
+    ↓
+Groq Whisper large-v3
+    → transcript, duration
+
+    ↓
+Groq Llama 3.3 70B
+    → issue, component, location, turn, severity
+    → driver_state, vocal_state, lap_delta
+    → probable_cause, evidence[4], investigation[3]
+
+    ↓
+Cloudinary upload
+    → permanent HTTPS audio URL (stored in MongoDB)
+
+    ↓
+MongoDB Atlas
+    → radio_events collection (with audio_url)
+    → analysis_results collection
+    → critical_events collection (if CRITICAL or HIGH)
+
+    ↓
+JSON response → frontend renders event immediately
+```
 
 ## Project Structure
 
 ```
 backend/
 ├── app/
-│   ├── main.py          # App factory, CORS, routers, error handlers
-│   ├── config.py        # Pydantic Settings (env vars)
-│   ├── database.py      # Motor client, get_db(), ping_db()
-│   ├── models/
-│   │   ├── common.py    # CamelModel base (camelCase ↔ snake_case)
-│   │   └── health.py    # HealthResponse model
-│   ├── routers/
-│   │   ├── health.py    # GET /api/health
-│   │   ├── session.py   # GET /api/session (placeholder)
-│   │   ├── events.py    # GET /api/events (placeholder)
-│   │   ├── telemetry.py # GET /api/telemetry/* (placeholder)
-│   │   └── analysis.py  # POST /api/analysis/* (placeholder)
-│   └── services/        # AI, OpenF1, vocal analysis (next phase)
+│   ├── main.py              # FastAPI app, CORS, routers
+│   ├── config.py            # Pydantic Settings
+│   ├── database.py          # Motor client + Atlas TLS config
+│   ├── models/              # Pydantic document + response models
+│   ├── repositories/        # MongoDB CRUD (one file per collection)
+│   ├── routers/             # FastAPI route handlers
+│   └── services/
+│       ├── groq_service.py          # Whisper + Llama 3
+│       ├── cloudinary_service.py    # Audio CDN upload
+│       ├── analysis_pipeline.py     # Full pipeline orchestration
+│       └── seed.py                  # Demo data seeder
+├── scripts/
+│   └── seed_db.py           # Run with: python -m scripts.seed_db
+├── tests/
+│   └── test_models.py       # Pydantic model unit tests
 ├── .env.example
 ├── .gitignore
-├── requirements.txt
-└── README.md
+└── requirements.txt
 ```
 
-## Environment Variables
+## Running Tests
 
-See [`.env.example`](.env.example) for all available variables with descriptions.
+```sh
+python -m pytest tests/ -v
+```
